@@ -1,32 +1,50 @@
 
 const User = require("../models/User");
+const RefreshToken = require("../models/RefreshToken");
 const bcrypt = require("bcryptjs");
-const jwt = require("jsonwebtoken")
+const crypto = require("crypto");
 
+const {
+    generateAccessToken,
+    generateRefreshToken,
+    hashRefreshToken
+} = require("../utils/tokenUtils");
+
+const COOKIE_OPTIONS = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/api/v1/auth"
+};
+
+const REFRESH_TOKEN_DURATION = 7 * 24 * 60 * 60 * 1000;
+
+// REGISTER STUDENT
 const registerStudent = async (req, res) => {
     try {
         const { name, email, password } = req.body;
 
-        // 1. Validate Fields
         if (!name || !email || !password) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide the name, email and password."
+                message: "Please provide name, email and password."
             });
         }
 
-        // 2. Password Length
-        if (password.length < 8) {
+        if (
+            typeof name !== "string" ||
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            password.length < 8
+        ) {
             return res.status(400).json({
                 success: false,
-                message: "Password must be at least 8 characters long."
+                message: "Please provide valid details. Password must be at least 8 characters."
             });
         }
 
-        // 3. Normalize Email
         const normalizedEmail = email.trim().toLowerCase();
 
-        // 4. Check Existing User
         const existingUser = await User.findOne({
             email: normalizedEmail
         });
@@ -38,10 +56,8 @@ const registerStudent = async (req, res) => {
             });
         }
 
-        // 5. Hash Password
         const hashedPassword = await bcrypt.hash(password, 12);
 
-        // 6. Create Student Account
         const newUser = await User.create({
             name: name.trim(),
             email: normalizedEmail,
@@ -49,7 +65,6 @@ const registerStudent = async (req, res) => {
             role: "student"
         });
 
-        // 7. Send Response
         return res.status(201).json({
             success: true,
             message: "Student registered successfully!",
@@ -78,106 +93,284 @@ const registerStudent = async (req, res) => {
     }
 };
 
-const loginStudent = async(req,res)=>
-{
-    try{
-        const {email , password}=req.body
+// LOGIN
+const loginStudent = async (req, res) => {
+    try {
+        const { email, password } = req.body;
 
-        //1. validate input
-        if(!email ||!password)
-        {
+        if (
+            typeof email !== "string" ||
+            typeof password !== "string" ||
+            !email.trim() ||
+            !password
+        ) {
             return res.status(400).json({
-                success:false,
-                message:"Email and Password are required"
-            })
+                success: false,
+                message: "Email and password are required."
+            });
         }
-        //2. Find Student and include password
+
         const user = await User.findOne({
-            email:email.trim().toLowerCase()
+            email: email.trim().toLowerCase()
         }).select("+password");
 
-        if(!user)
-        {
+        if (!user || !(await bcrypt.compare(password, user.password))) {
             return res.status(401).json({
-                success:false,
-                message:"Invalid EMAIL OR PASSWORD"
-            })
+                success: false,
+                message: "Invalid email or password."
+            });
         }
-        //3 check Account Status
-        if(!user.isActive)
-        {
+
+        if (!user.isActive) {
             return res.status(403).json({
-                success:false,
-                message:"Your Account is Inactive"
-            })
-        }
-        //4. check password
-        const isPasswordCorrect = await bcrypt.compare(password,user.password)
-
-        if(!isPasswordCorrect)
-        {
-            return res.status(401).json({
-                success:false,
-                message:"Inalid Email or Passowrd"
-            })
+                success: false,
+                message: "Your account is inactive."
+            });
         }
 
-        //5. Generate JWT token
-        const token = jwt.sign(
-            {
-                userId:user._id,
-                role:user.role
-            },
-            process.env.JWT_SECRET,
-            {
-                expiresIn:process.env.JWT_SECRET_IN||"1d"
-            }
-        )
+        const accessToken = generateAccessToken(user);
+        const refreshToken = generateRefreshToken();
+        const tokenHash = hashRefreshToken(refreshToken);
+        const familyId = crypto.randomUUID();
 
-        //6. send response
+        // Store only the hash of the refresh token.
+        await RefreshToken.create({
+            user: user._id,
+            familyId,
+            tokenHash,
+            expiresAt: new Date(Date.now() + REFRESH_TOKEN_DURATION)
+        });
+
+        res.cookie("refreshToken", refreshToken, {
+            ...COOKIE_OPTIONS,
+            maxAge: REFRESH_TOKEN_DURATION
+        });
+
         return res.status(200).json({
-            success:true,
-            message: `${user.role.charAt(0).toUpperCase() + user.role.slice(1)} Login Successful!`,
-            token,
-            user:{
-                id:user._id,
-                name:user.name,
-                email:user.email,
-                role:user.role
+            success: true,
+            message: `${user.role.charAt(0).toUpperCase() + user.role.slice(1)} login successful!`,
+            accessToken,
+            user: {
+                id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role
             }
-        })
-    }
-    catch(error){
-        console.error("Login Error:",error)
+        });
+
+    } catch (error) {
+        console.error("Login error:", error);
 
         return res.status(500).json({
-            success:false,
-            message:"Internal Server Error"
-        })
+            success: false,
+            message: "Internal server error."
+        });
     }
-}
+};
 
-const getMe = async(req,res)=>
-{
-    try{
-        return res.status(200).json({
-            success:true,
-            message:"User Prfofile Fetched Succesfully!",
-            user:{
-                id:req.user._id,
-                name:req.user.name,
-                email:req.user.email,
-                role:req.user.role
-            }
-        })
-        
-    }
-    catch(error)
-        {
-            return res.status(500).json({
-                success:false,
-                message:"Internal Server Error"
-            })
+// REFRESH ACCESS TOKEN
+const refreshAccessToken = async (req, res) => {
+    try {
+        const token = req.cookies?.refreshToken;
+
+        if (!token) {
+            return res.status(401).json({
+                success: false,
+                message: "Refresh token not provided."
+            });
         }
-}
-module.exports = { registerStudent ,loginStudent,getMe };
+
+        const tokenHash = hashRefreshToken(token);
+
+        const storedToken = await RefreshToken.findOne({
+            tokenHash
+        });
+
+        if (!storedToken) {
+            res.clearCookie("refreshToken", COOKIE_OPTIONS);
+
+            return res.status(401).json({
+                success: false,
+                message: "Invalid refresh token."
+            });
+        }
+
+        if (storedToken.revokedAt) {
+            await RefreshToken.updateMany(
+                {
+                    familyId: storedToken.familyId,
+                    revokedAt: null
+                },
+                {
+                    $set: { revokedAt: new Date() }
+                }
+            );
+
+            res.clearCookie("refreshToken", COOKIE_OPTIONS);
+
+            return res.status(401).json({
+                success: false,
+                message: "Refresh token reuse detected. Please log in again."
+            });
+        }
+
+        if (storedToken.expiresAt <= new Date()) {
+            res.clearCookie("refreshToken", COOKIE_OPTIONS);
+
+            return res.status(401).json({
+                success: false,
+                message: "Refresh token expired. Please log in again."
+            });
+        }
+
+        const user = await User.findById(storedToken.user);
+
+        if (!user || !user.isActive) {
+            await RefreshToken.updateMany(
+                {
+                    familyId: storedToken.familyId,
+                    revokedAt: null
+                },
+                {
+                    $set: { revokedAt: new Date() }
+                }
+            );
+
+            res.clearCookie("refreshToken", COOKIE_OPTIONS);
+
+            return res.status(401).json({
+                success: false,
+                message: "User not found or account inactive."
+            });
+        }
+
+        const newRefreshToken = generateRefreshToken();
+        const newTokenHash = hashRefreshToken(newRefreshToken);
+        const now = new Date();
+
+        // Only one request can successfully rotate this token.
+        const revokedToken = await RefreshToken.findOneAndUpdate(
+            {
+                _id: storedToken._id,
+                revokedAt: null,
+                expiresAt: { $gt: now }
+            },
+            {
+                $set: {
+                    revokedAt: now,
+                    replacedByTokenHash: newTokenHash
+                }
+            },
+            { new: true }
+        );
+
+        if (!revokedToken) {
+            return res.status(401).json({
+                success: false,
+                message: "Refresh token already used. Please log in again."
+            });
+        }
+
+        await RefreshToken.create({
+            user: user._id,
+            familyId: storedToken.familyId,
+            tokenHash: newTokenHash,
+            expiresAt: new Date(Date.now() + REFRESH_TOKEN_DURATION)
+        });
+
+        const accessToken = generateAccessToken(user);
+
+        res.cookie("refreshToken", newRefreshToken, {
+            ...COOKIE_OPTIONS,
+            maxAge: REFRESH_TOKEN_DURATION
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Access token refreshed successfully.",
+            accessToken
+        });
+
+    } catch (error) {
+        console.error("Refresh token error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error."
+        });
+    }
+};
+
+// LOGOUT
+const logout = async (req, res) => {
+    try {
+        const token = req.cookies?.refreshToken;
+
+        if (token) {
+            const tokenHash = hashRefreshToken(token);
+
+            const storedToken = await RefreshToken.findOne({
+                tokenHash
+            });
+
+            if (storedToken && !storedToken.revokedAt) {
+                await RefreshToken.updateMany(
+                    {
+                        familyId: storedToken.familyId,
+                        revokedAt: null
+                    },
+                    {
+                        $set: { revokedAt: new Date() }
+                    }
+                );
+            }
+        }
+
+        res.clearCookie("refreshToken", COOKIE_OPTIONS);
+
+        return res.status(200).json({
+            success: true,
+            message: "Logged out successfully."
+        });
+
+    } catch (error) {
+        console.error("Logout error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error."
+        });
+    }
+};
+
+// GET CURRENT USER
+const getMe = async (req, res) => {
+    try {
+        return res.status(200).json({
+            success: true,
+            message: "User profile fetched successfully!",
+            user: {
+                id: req.user._id,
+                name: req.user.name,
+                email: req.user.email,
+                role: req.user.role
+            }
+        });
+
+    } catch (error) {
+        console.error("Get profile error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error."
+        });
+    }
+};
+
+module.exports = {
+    registerStudent,
+    loginStudent,
+    refreshAccessToken,
+    logout,
+    getMe
+};
