@@ -1,0 +1,523 @@
+diff --git a/server/package.json b/server/package.json
+index c562e13..be91217 100644
+--- a/server/package.json
++++ b/server/package.json
+@@ -12,10 +12,12 @@
+   "license": "ISC",
+   "type": "commonjs",
+   "dependencies": {
++    "bcryptjs": "^3.0.3",
+     "cookie-parser": "^1.4.7",
+     "cors": "^2.8.6",
+     "dotenv": "^18.0.10",
+     "express": "^5.3.0",
++    "jsonwebtoken": "^9.0.3",
+     "mongoose": "^9.13.6"
+   },
+   "devDependencies": {
+diff --git a/server/src/app.js b/server/src/app.js
+index 30f8941..56a1881 100644
+--- a/server/src/app.js
++++ b/server/src/app.js
+@@ -6,7 +6,7 @@ const cookieParser = require("cookie-parser");
+ const app = express();
+ 
+ app.use(cors({
+-    origin: "http://localhost:5173",
++    origin: process.env.CLIENT_ORIGIN,
+     credentials: true
+ }));
+ 
+diff --git a/server/src/controllers/authController.js b/server/src/controllers/authController.js
+index e78ebf3..cf4e3da 100644
+--- a/server/src/controllers/authController.js
++++ b/server/src/controllers/authController.js
+@@ -1,6 +1,7 @@
+ 
+ const User = require("../models/User");
+ const RefreshToken = require("../models/RefreshToken");
++
+ const bcrypt = require("bcryptjs");
+ const crypto = require("crypto");
+ 
+@@ -10,6 +11,7 @@ const {
+     hashRefreshToken
+ } = require("../utils/tokenUtils");
+ 
++// Cookie configuration
+ const COOKIE_OPTIONS = {
+     httpOnly: true,
+     secure: process.env.NODE_ENV === "production",
+@@ -19,32 +21,40 @@ const COOKIE_OPTIONS = {
+ 
+ const REFRESH_TOKEN_DURATION = 7 * 24 * 60 * 60 * 1000;
+ 
+-// REGISTER STUDENT
++
++// ========================================
++// 1. REGISTER STUDENT
++// ========================================
++
+ const registerStudent = async (req, res) => {
+     try {
+         const { name, email, password } = req.body;
+ 
+-        if (!name || !email || !password) {
++        // Validate fields
++        if (
++            !name ||
++            !email ||
++            !password ||
++            typeof name !== "string" ||
++            typeof email !== "string" ||
++            typeof password !== "string"
++        ) {
+             return res.status(400).json({
+                 success: false,
+-                message: "Please provide name, email and password."
++                message: "All fields are required."
+             });
+         }
+ 
+-        if (
+-            typeof name !== "string" ||
+-            typeof email !== "string" ||
+-            typeof password !== "string" ||
+-            password.length < 8
+-        ) {
++        if (password.length < 8) {
+             return res.status(400).json({
+                 success: false,
+-                message: "Please provide valid details. Password must be at least 8 characters."
++                message: "Password must be at least 8 characters."
+             });
+         }
+ 
+         const normalizedEmail = email.trim().toLowerCase();
+ 
++        // Check existing user
+         const existingUser = await User.findOne({
+             email: normalizedEmail
+         });
+@@ -52,13 +62,15 @@ const registerStudent = async (req, res) => {
+         if (existingUser) {
+             return res.status(409).json({
+                 success: false,
+-                message: "Email is already registered."
++                message: "Email already registered."
+             });
+         }
+ 
++        // Hash password
+         const hashedPassword = await bcrypt.hash(password, 12);
+ 
+-        const newUser = await User.create({
++        // Create student
++        const user = await User.create({
+             name: name.trim(),
+             email: normalizedEmail,
+             password: hashedPassword,
+@@ -67,25 +79,25 @@ const registerStudent = async (req, res) => {
+ 
+         return res.status(201).json({
+             success: true,
+-            message: "Student registered successfully!",
++            message: "Student registered successfully.",
+             user: {
+-                id: newUser._id,
+-                name: newUser.name,
+-                email: newUser.email,
+-                role: newUser.role
++                id: user._id,
++                name: user.name,
++                email: user.email,
++                role: user.role
+             }
+         });
+ 
+     } catch (error) {
++        console.error("Register error:", error);
++
+         if (error.code === 11000) {
+             return res.status(409).json({
+                 success: false,
+-                message: "Email is already registered."
++                message: "Email already registered."
+             });
+         }
+ 
+-        console.error("Registration error:", error);
+-
+         return res.status(500).json({
+             success: false,
+             message: "Internal server error."
+@@ -93,16 +105,20 @@ const registerStudent = async (req, res) => {
+     }
+ };
+ 
+-// LOGIN
++
++// ========================================
++// 2. LOGIN
++// ========================================
++
+ const loginStudent = async (req, res) => {
+     try {
+         const { email, password } = req.body;
+ 
+         if (
++            !email ||
++            !password ||
+             typeof email !== "string" ||
+-            typeof password !== "string" ||
+-            !email.trim() ||
+-            !password
++            typeof password !== "string"
+         ) {
+             return res.status(400).json({
+                 success: false,
+@@ -110,11 +126,14 @@ const loginStudent = async (req, res) => {
+             });
+         }
+ 
++        const normalizedEmail = email.trim().toLowerCase();
++
++        // Find user with password
+         const user = await User.findOne({
+-            email: email.trim().toLowerCase()
++            email: normalizedEmail
+         }).select("+password");
+ 
+-        if (!user || !(await bcrypt.compare(password, user.password))) {
++        if (!user) {
+             return res.status(401).json({
+                 success: false,
+                 message: "Invalid email or password."
+@@ -128,19 +147,36 @@ const loginStudent = async (req, res) => {
+             });
+         }
+ 
++        // Verify password
++        const isPasswordValid = await bcrypt.compare(
++            password,
++            user.password
++        );
++
++        if (!isPasswordValid) {
++            return res.status(401).json({
++                success: false,
++                message: "Invalid email or password."
++            });
++        }
++
++        // Generate tokens
+         const accessToken = generateAccessToken(user);
+         const refreshToken = generateRefreshToken();
++
+         const tokenHash = hashRefreshToken(refreshToken);
+-        const familyId = crypto.randomUUID();
+ 
+-        // Store only the hash of the refresh token.
++        // Create refresh token record
+         await RefreshToken.create({
+             user: user._id,
+-            familyId,
++            familyId: crypto.randomUUID(),
+             tokenHash,
+-            expiresAt: new Date(Date.now() + REFRESH_TOKEN_DURATION)
++            expiresAt: new Date(
++                Date.now() + REFRESH_TOKEN_DURATION
++            )
+         });
+ 
++        // Store refresh token in HTTP-only cookie
+         res.cookie("refreshToken", refreshToken, {
+             ...COOKIE_OPTIONS,
+             maxAge: REFRESH_TOKEN_DURATION
+@@ -148,7 +184,7 @@ const loginStudent = async (req, res) => {
+ 
+         return res.status(200).json({
+             success: true,
+-            message: `${user.role.charAt(0).toUpperCase() + user.role.slice(1)} login successful!`,
++            message: "Login successful.",
+             accessToken,
+             user: {
+                 id: user._id,
+@@ -168,8 +204,14 @@ const loginStudent = async (req, res) => {
+     }
+ };
+ 
+-// REFRESH ACCESS TOKEN
++
++// ========================================
++// 3. REFRESH ACCESS TOKEN
++// ========================================
++
+ const refreshAccessToken = async (req, res) => {
++    let replacementToken = null;
++
+     try {
+         const token = req.cookies?.refreshToken;
+ 
+@@ -195,6 +237,7 @@ const refreshAccessToken = async (req, res) => {
+             });
+         }
+ 
++        // Detect refresh token reuse
+         if (storedToken.revokedAt) {
+             await RefreshToken.updateMany(
+                 {
+@@ -202,7 +245,9 @@ const refreshAccessToken = async (req, res) => {
+                     revokedAt: null
+                 },
+                 {
+-                    $set: { revokedAt: new Date() }
++                    $set: {
++                        revokedAt: new Date()
++                    }
+                 }
+             );
+ 
+@@ -214,6 +259,7 @@ const refreshAccessToken = async (req, res) => {
+             });
+         }
+ 
++        // Check expiration
+         if (storedToken.expiresAt <= new Date()) {
+             res.clearCookie("refreshToken", COOKIE_OPTIONS);
+ 
+@@ -223,6 +269,7 @@ const refreshAccessToken = async (req, res) => {
+             });
+         }
+ 
++        // Verify user
+         const user = await User.findById(storedToken.user);
+ 
+         if (!user || !user.isActive) {
+@@ -232,7 +279,9 @@ const refreshAccessToken = async (req, res) => {
+                     revokedAt: null
+                 },
+                 {
+-                    $set: { revokedAt: new Date() }
++                    $set: {
++                        revokedAt: new Date()
++                    }
+                 }
+             );
+ 
+@@ -248,7 +297,17 @@ const refreshAccessToken = async (req, res) => {
+         const newTokenHash = hashRefreshToken(newRefreshToken);
+         const now = new Date();
+ 
+-        // Only one request can successfully rotate this token.
++        // Create replacement token
++        replacementToken = await RefreshToken.create({
++            user: user._id,
++            familyId: storedToken.familyId,
++            tokenHash: newTokenHash,
++            expiresAt: new Date(
++                Date.now() + REFRESH_TOKEN_DURATION
++            )
++        });
++
++        // Atomically revoke old token
+         const revokedToken = await RefreshToken.findOneAndUpdate(
+             {
+                 _id: storedToken._id,
+@@ -264,20 +323,20 @@ const refreshAccessToken = async (req, res) => {
+             { new: true }
+         );
+ 
++        // Handle concurrent refresh requests
+         if (!revokedToken) {
++            await RefreshToken.deleteOne({
++                _id: replacementToken._id
++            });
++
++            replacementToken = null;
++
+             return res.status(401).json({
+                 success: false,
+                 message: "Refresh token already used. Please log in again."
+             });
+         }
+ 
+-        await RefreshToken.create({
+-            user: user._id,
+-            familyId: storedToken.familyId,
+-            tokenHash: newTokenHash,
+-            expiresAt: new Date(Date.now() + REFRESH_TOKEN_DURATION)
+-        });
+-
+         const accessToken = generateAccessToken(user);
+ 
+         res.cookie("refreshToken", newRefreshToken, {
+@@ -294,6 +353,19 @@ const refreshAccessToken = async (req, res) => {
+     } catch (error) {
+         console.error("Refresh token error:", error);
+ 
++        if (replacementToken) {
++            try {
++                await RefreshToken.deleteOne({
++                    _id: replacementToken._id
++                });
++            } catch (cleanupError) {
++                console.error(
++                    "Replacement token cleanup failed:",
++                    cleanupError
++                );
++            }
++        }
++
+         return res.status(500).json({
+             success: false,
+             message: "Internal server error."
+@@ -301,7 +373,11 @@ const refreshAccessToken = async (req, res) => {
+     }
+ };
+ 
+-// LOGOUT
++
++// ========================================
++// 4. LOGOUT
++// ========================================
++
+ const logout = async (req, res) => {
+     try {
+         const token = req.cookies?.refreshToken;
+@@ -309,21 +385,17 @@ const logout = async (req, res) => {
+         if (token) {
+             const tokenHash = hashRefreshToken(token);
+ 
+-            const storedToken = await RefreshToken.findOne({
+-                tokenHash
+-            });
+-
+-            if (storedToken && !storedToken.revokedAt) {
+-                await RefreshToken.updateMany(
+-                    {
+-                        familyId: storedToken.familyId,
+-                        revokedAt: null
+-                    },
+-                    {
+-                        $set: { revokedAt: new Date() }
++            await RefreshToken.findOneAndUpdate(
++                {
++                    tokenHash,
++                    revokedAt: null
++                },
++                {
++                    $set: {
++                        revokedAt: new Date()
+                     }
+-                );
+-            }
++                }
++            );
+         }
+ 
+         res.clearCookie("refreshToken", COOKIE_OPTIONS);
+@@ -343,12 +415,15 @@ const logout = async (req, res) => {
+     }
+ };
+ 
+-// GET CURRENT USER
++
++// ========================================
++// 5. GET CURRENT USER
++// ========================================
++
+ const getMe = async (req, res) => {
+     try {
+         return res.status(200).json({
+             success: true,
+-            message: "User profile fetched successfully!",
+             user: {
+                 id: req.user._id,
+                 name: req.user.name,
+@@ -358,7 +433,7 @@ const getMe = async (req, res) => {
+         });
+ 
+     } catch (error) {
+-        console.error("Get profile error:", error);
++        console.error("GetMe error:", error);
+ 
+         return res.status(500).json({
+             success: false,
+@@ -367,6 +442,11 @@ const getMe = async (req, res) => {
+     }
+ };
+ 
++
++// ========================================
++// EXPORT CONTROLLERS
++// ========================================
++
+ module.exports = {
+     registerStudent,
+     loginStudent,
+diff --git a/server/src/routes/authRoutes.js b/server/src/routes/authRoutes.js
+index 0a98229..6bb54d8 100644
+--- a/server/src/routes/authRoutes.js
++++ b/server/src/routes/authRoutes.js
+@@ -1,25 +1,38 @@
+-const express = require("express")
+-const router = express.Router()
+-const authorizeRoles=require("../middleware/authorizeRoles")
+-const {registerStudent ,loginStudent ,getMe}= require("../controllers/authController")
+-const protect = require("../middleware/authMiddleware")
+-const refreshAccessToken = require("../controllers/authController")
+-const logout = require("../controllers/authController")
+-//public routes 
+-router.post("/register",registerStudent)
+-router.post("/login",loginStudent)
+-router.post("/refresh",refreshAccessToken)
+-router.post("/logout", logout);
+-//protected routes
+-router.get("/me",protect,getMe)
+-router.get("/admin-test",
++
++const express = require("express");
++const router = express.Router();
++const validateOrigin = require("../middleware/validateOrigin");
++const {registerStudent, loginStudent, refreshAccessToken, logout, getMe} = require("../controllers/authController")
++
++const protect = require("../middleware/authMiddleware");
++const authorizeRoles = require("../middleware/authorizeRoles");
++
++console.log({
++    validateOrigin: typeof validateOrigin,
++    refreshAccessToken: typeof refreshAccessToken,
++    logout: typeof logout,
++    registerStudent: typeof registerStudent,
++    loginStudent: typeof loginStudent
++});
++// Public routes
++router.post("/register", registerStudent);
++router.post("/login", loginStudent);
++router.post("/refresh", validateOrigin,refreshAccessToken);
++router.post("/logout",validateOrigin, logout);
++
++// Protected routes
++router.get("/me", protect, getMe);
++
++router.get(
++    "/admin-test",
+     protect,
+     authorizeRoles("admin"),
+-    (req,res)=>{
++    (req, res) => {
+         res.status(200).json({
+-            success:true,
+-            message:"Welcome Admin!!Access Granted"
+-        })
++            success: true,
++            message: "Welcome Admin! Access Granted"
++        });
+     }
+-)
+-module.exports= router
+\ No newline at end of file
++);
++
++module.exports = router;
