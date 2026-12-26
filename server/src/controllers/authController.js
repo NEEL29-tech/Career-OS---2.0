@@ -417,7 +417,8 @@ const logout = async (req, res) => {
     if (token) {
       const tokenHash = hashRefreshToken(token);
 
-      await RefreshToken.findOneAndUpdate(
+      // Find and revoke the active refresh token
+      const revokedToken = await RefreshToken.findOneAndUpdate(
         {
           tokenHash,
           revokedAt: null,
@@ -427,9 +428,23 @@ const logout = async (req, res) => {
             revokedAt: new Date(),
           },
         },
+        {
+          new: true,
+        },
       );
+
+      // Record logout activity only after successful revocation
+      if (revokedToken) {
+        await logUserActivity({
+          userId: revokedToken.user,
+          action: "LOGOUT",
+          success: true,
+          req,
+        });
+      }
     }
 
+    // Clear refresh token cookie
     res.clearCookie("refreshToken", COOKIE_OPTIONS);
 
     return res.status(200).json({
