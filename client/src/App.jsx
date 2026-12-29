@@ -1,8 +1,11 @@
-
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import Login from "./components/pages/Login";
 import Register from "./components/pages/Register";
+import AdminOverview from "./components/pages/AdminOverview";
+
+import ProtectedRoute from "./components/auth/ProtectedRoute";
+import AdminLayout from "./layouts/AdminLayout";
 
 function App() {
   return (
@@ -10,8 +13,25 @@ function App() {
       <Route path="/" element={<Navigate to="/register" replace />} />
 
       <Route path="/register" element={<Register />} />
-
       <Route path="/login" element={<Login />} />
+
+      {/* Admin Protected Routes */}
+      <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminOverview />} />
+        </Route>
+      </Route>
+
+      {/* Temporary Faculty and Student Pages */}
+      <Route
+        path="/faculty"
+        element={<div>Faculty Dashboard Coming Soon</div>}
+      />
+
+      <Route
+        path="/student"
+        element={<div>Student Dashboard Coming Soon</div>}
+      />
 
       <Route path="*" element={<Navigate to="/register" replace />} />
     </Routes>

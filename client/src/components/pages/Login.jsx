@@ -1,12 +1,15 @@
 
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import AuthBrand from "../auth/AuthBrand";
 import AuthForm from "../auth/AuthForm";
-import { loginUser } from "../services/authService";
+import { useAuth } from "../../context/AuthContext";
 
 function Login() {
+  const navigate = useNavigate();
+  const { login } = useAuth();
+
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -15,7 +18,6 @@ function Login() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
   const [loading, setLoading] = useState(false);
-  const [session, setSession] = useState(null);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -47,23 +49,23 @@ function Login() {
     try {
       setLoading(true);
 
-      const data = await loginUser({
+      const user = await login({
         email: formData.email.trim(),
         password: formData.password,
       });
-
-      setSession({
-        accessToken: data.accessToken,
-        user: data.user,
-      });
-
-      setMessage(`Welcome back, ${data.user.name}!`);
-      setMessageType("success");
 
       setFormData({
         email: "",
         password: "",
       });
+
+      if (user.role === "admin") {
+        navigate("/admin", { replace: true });
+      } else if (user.role === "faculty") {
+        navigate("/faculty", { replace: true });
+      } else {
+        navigate("/student", { replace: true });
+      }
     } catch (error) {
       setMessage(error.message || "Something went wrong.");
       setMessageType("error");
@@ -116,12 +118,6 @@ function Login() {
             By continuing, you agree to our Terms of Service
             and Privacy Policy.
           </p>
-
-          {session && (
-            <p className="form-message success">
-              Signed in as {session.user.email}
-            </p>
-          )}
         </div>
       </section>
     </main>
