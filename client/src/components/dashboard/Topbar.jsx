@@ -1,4 +1,10 @@
+import { useAuth } from "../../context/AuthContext";
+
 function Topbar() {
+  const { user } = useAuth();
+
+  const avatarLetter = user?.email?.charAt(0).toUpperCase() || "A";
+
   return (
     <header className="topbar">
       <div className="topbar-heading">
@@ -7,11 +13,13 @@ function Topbar() {
       </div>
 
       <div className="topbar-profile">
-        <div className="profile-avatar">A</div>
+        <div className="profile-avatar">
+          {avatarLetter}
+        </div>
 
         <div className="profile-info">
-          <h4>Administrator</h4>
-          <span>Super Admin</span>
+          <h4>Admin</h4>
+          <span>{user?.email}</span>
         </div>
       </div>
     </header>

@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-
+import AdminUsers from "./components/pages/AdminUsers";
 import Login from "./components/pages/Login";
 import Register from "./components/pages/Register";
 import AdminOverview from "./components/pages/AdminOverview";
@@ -19,6 +19,7 @@ function App() {
       <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminOverview />} />
+          <Route path="users" element={<AdminUsers />} />
         </Route>
       </Route>
 

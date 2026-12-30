@@ -1,27 +1,75 @@
+
+import { useEffect, useState } from "react";
+import { useAuth } from "../../context/AuthContext";
+import { getUsers } from "../services/authService";
+
 function AdminOverview() {
-  const stats = [
+  const { accessToken } = useAuth();
+
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    students: 0,
+    faculty: 0,
+    activeUsers: 0,
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!accessToken) return;
+
+    const fetchDashboardStats = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const [all, students, faculty, active] = await Promise.all([
+          getUsers(accessToken, { limit: 1 }),
+          getUsers(accessToken, { role: "student", limit: 1 }),
+          getUsers(accessToken, { role: "faculty", limit: 1 }),
+          getUsers(accessToken, { isActive: "true", limit: 1 }),
+        ]);
+
+        setStats({
+          totalUsers: all.pagination.totalUsers,
+          students: students.pagination.totalUsers,
+          faculty: faculty.pagination.totalUsers,
+          activeUsers: active.pagination.totalUsers,
+        });
+      } catch (err) {
+        setError(err.message || "Unable to load dashboard statistics.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchDashboardStats();
+  }, [accessToken]);
+
+  const statCards = [
     {
       title: "Total Users",
-      value: "0",
+      value: stats.totalUsers,
       description: "Registered platform users",
       icon: "👥",
     },
     {
       title: "Students",
-      value: "0",
+      value: stats.students,
       description: "Enrolled learners",
       icon: "🎓",
     },
     {
       title: "Faculty",
-      value: "0",
+      value: stats.faculty,
       description: "Active instructors",
       icon: "👨‍🏫",
     },
     {
       title: "Active Users",
-      value: "0",
-      description: "Currently active accounts",
+      value: stats.activeUsers,
+      description: "Active accounts",
       icon: "📈",
     },
   ];
@@ -35,15 +83,17 @@ function AdminOverview() {
         </div>
       </div>
 
+      {error && <p className="dashboard-error">{error}</p>}
+
       <div className="stats-grid">
-        {stats.map((stat) => (
+        {statCards.map((stat) => (
           <div className="stat-card" key={stat.title}>
             <div className="stat-card-top">
               <span>{stat.title}</span>
               <span className="stat-icon">{stat.icon}</span>
             </div>
 
-            <h2>{stat.value}</h2>
+            <h2>{loading ? "..." : stat.value}</h2>
             <p>{stat.description}</p>
           </div>
         ))}

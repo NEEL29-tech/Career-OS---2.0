@@ -1,17 +1,17 @@
+
 import "../styles/admin-dashboard.css";
 import { Outlet } from "react-router-dom";
+
+import Sidebar from "../components/dashboard/Sidebar";
+import Topbar from "../components/dashboard/Topbar";
 
 function AdminLayout() {
   return (
     <div className="admin-layout">
-      <aside className="admin-sidebar">
-        {/* Sidebar will go here */}
-      </aside>
+      <Sidebar />
 
       <div className="admin-main">
-        <header className="admin-topbar">
-          {/* Topbar will go here */}
-        </header>
+        <Topbar />
 
         <main className="admin-content">
           <Outlet />

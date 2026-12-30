@@ -225,3 +225,232 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==============================
+   USER MANAGEMENT
+============================== */
+
+.users-page {
+  width: 100%;
+  color: #F8FAFC;
+}
+
+.users-heading {
+  margin-bottom: 28px;
+}
+
+.users-heading h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.users-heading p {
+  color: #94A3B8;
+  font-size: 14px;
+}
+
+/* Table Container */
+
+.users-table-container {
+  background: #11182B;
+  border: 1px solid #25304A;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.users-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px;
+  border-bottom: 1px solid #25304A;
+}
+
+.users-table-header h2 {
+  font-size: 17px;
+  margin-bottom: 5px;
+}
+
+.users-table-header span {
+  color: #94A3B8;
+  font-size: 13px;
+}
+
+/* Search Input */
+
+.users-table-header input {
+  width: 280px;
+  padding: 11px 14px;
+  background: #0B1020;
+  border: 1px solid #25304A;
+  border-radius: 8px;
+  color: #F8FAFC;
+  outline: none;
+  font-size: 13px;
+}
+
+.users-table-header input:focus {
+  border-color: #8B5CF6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+}
+
+.users-table-header input::placeholder {
+  color: #64748B;
+}
+
+/* Table */
+
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.users-table th {
+  padding: 15px 24px;
+  background: #151E33;
+  color: #94A3B8;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+
+.users-table td {
+  padding: 17px 24px;
+  border-bottom: 1px solid #25304A;
+  color: #CBD5E1;
+  font-size: 13px;
+}
+
+.users-table tbody tr {
+  transition: background 0.2s ease;
+}
+
+.users-table tbody tr:hover {
+  background: rgba(139, 92, 246, 0.06);
+}
+
+.users-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Role Badges */
+
+.role-badge,
+.status-badge {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.role-badge.admin {
+  background: rgba(139, 92, 246, 0.15);
+  color: #A78BFA;
+}
+
+.role-badge.faculty {
+  background: rgba(59, 130, 246, 0.15);
+  color: #60A5FA;
+}
+
+.role-badge.student {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34D399;
+}
+
+/* Status Badges */
+
+.status-badge.active {
+  background: rgba(16, 185, 129, 0.12);
+  color: #34D399;
+}
+
+.status-badge.inactive {
+  background: rgba(239, 68, 68, 0.12);
+  color: #F87171;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+  .users-table-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .users-table-header input {
+    width: 100%;
+  }
+
+  .users-table-container {
+    overflow-x: auto;
+  }
+
+  .users-table {
+    min-width: 700px;
+  }
+}
+
+/* User Management Controls */
+
+.users-table-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.users-table-controls input,
+.users-table-controls select {
+  height: 40px;
+  padding: 0 13px;
+  background: #0B1020;
+  border: 1px solid #25304A;
+  border-radius: 8px;
+  color: #F8FAFC;
+  outline: none;
+  font-size: 13px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.users-table-controls input {
+  width: 260px;
+}
+
+.users-table-controls select {
+  min-width: 135px;
+  cursor: pointer;
+}
+
+.users-table-controls input:focus,
+.users-table-controls select:focus {
+  border-color: #8B5CF6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+}
+
+.users-table-controls select option {
+  background: #11182B;
+  color: #F8FAFC;
+}
+
+.users-table-controls input::placeholder {
+  color: #64748B;
+}
+
+@media (max-width: 768px) {
+  .users-table-controls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .users-table-controls input,
+  .users-table-controls select {
+    width: 100%;
+  }
+}
