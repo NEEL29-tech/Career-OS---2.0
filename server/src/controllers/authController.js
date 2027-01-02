@@ -488,6 +488,114 @@ const getMe = async (req, res) => {
 };
 
 // ========================================
+// 6. CHANGE PASSWORD
+// ========================================
+
+const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    // 1. Validate input
+    if (
+      typeof currentPassword !== "string" ||
+      typeof newPassword !== "string" ||
+      !currentPassword ||
+      !newPassword
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password and new password are required.",
+      });
+    }
+
+    // 2. Validate new password
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 8 characters.",
+      });
+    }
+
+    // 3. Find authenticated user with password
+    const user = await User.findById(req.user._id).select("+password");
+
+    if (!user || !user.isActive) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found or account inactive.",
+      });
+    }
+
+    // 4. Verify current password
+    const isPasswordValid = await bcrypt.compare(
+      currentPassword,
+      user.password
+    );
+
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+    }
+
+    // 5. Prevent using the same password
+    const isSamePassword = await bcrypt.compare(
+      newPassword,
+      user.password
+    );
+
+    if (isSamePassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be different from current password.",
+      });
+    }
+
+    // 6. Hash and save new password
+    user.password = await bcrypt.hash(newPassword, 12);
+    await user.save();
+
+    // 7. Revoke all existing refresh-token sessions
+    await RefreshToken.updateMany(
+      {
+        user: user._id,
+        revokedAt: null,
+      },
+      {
+        $set: {
+          revokedAt: new Date(),
+        },
+      }
+    );
+
+    // 8. Clear refresh cookie
+    res.clearCookie("refreshToken", COOKIE_OPTIONS);
+
+    // 9. Record activity
+    await logUserActivity({
+      userId: user._id,
+      action: "PASSWORD_CHANGED",
+      success: true,
+      req,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Password changed successfully. Please log in again.",
+    });
+
+  } catch (error) {
+    console.error("Change password error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Internal server error.",
+    });
+  }
+};
+
+// ========================================
 // EXPORT CONTROLLERS
 // ========================================
 
@@ -497,4 +605,5 @@ module.exports = {
   refreshAccessToken,
   logout,
   getMe,
+  changePassword
 };

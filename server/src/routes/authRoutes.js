@@ -2,7 +2,7 @@
 const express = require("express");
 const router = express.Router();
 const validateOrigin = require("../middleware/validateOrigin");
-const {registerStudent, loginStudent, refreshAccessToken, logout, getMe} = require("../controllers/authController")
+const {registerStudent, loginStudent, refreshAccessToken, logout, getMe,changePassword} = require("../controllers/authController")
 
 const protect = require("../middleware/authMiddleware");
 const authorizeRoles = require("../middleware/authorizeRoles");
@@ -33,6 +33,11 @@ router.get(
             message: "Welcome Admin! Access Granted"
         });
     }
+);
+router.patch(
+    "/change-password",
+    protect,
+    changePassword
 );
 
 module.exports = router;

@@ -1,0 +1,238 @@
+
+.user-management {
+  width: 100%;
+  color: #f8fafc;
+}
+
+.user-management-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 28px;
+}
+
+.user-management-header h1 {
+  font-size: 30px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.user-management-header p {
+  color: #94a3b8;
+  font-size: 15px;
+}
+
+/* Search and filters */
+.user-filters {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+
+.user-filters input,
+.user-filters select {
+  background: #11182b;
+  color: #f8fafc;
+  border: 1px solid #25304a;
+  border-radius: 10px;
+  padding: 12px 15px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.user-filters input {
+  flex: 1;
+  min-width: 220px;
+}
+
+.user-filters select {
+  min-width: 145px;
+  cursor: pointer;
+}
+
+.user-filters input:focus,
+.user-filters select:focus {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.15);
+}
+
+.user-filters input::placeholder {
+  color: #64748b;
+}
+
+/* Users table */
+.users-table-container {
+  width: 100%;
+  overflow-x: auto;
+  background: #11182b;
+  border: 1px solid #25304a;
+  border-radius: 14px;
+}
+
+.users-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 750px;
+}
+
+.users-table thead {
+  background: #192238;
+}
+
+.users-table th {
+  padding: 18px 22px;
+  text-align: left;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.users-table td {
+  padding: 20px 22px;
+  border-top: 1px solid #25304a;
+  font-size: 14px;
+  color: #e2e8f0;
+}
+
+.users-table tbody tr {
+  transition: background 0.2s ease;
+}
+
+.users-table tbody tr:hover {
+  background: #192238;
+}
+
+/* User avatar and name */
+.user-table-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-table-avatar {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #8b5cf6, #3b82f6);
+  color: white;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+/* Role badges */
+.role-badge,
+.status-badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.role-badge.admin {
+  background: rgba(139, 92, 246, 0.15);
+  color: #a78bfa;
+}
+
+.role-badge.student {
+  background: rgba(20, 184, 166, 0.15);
+  color: #2dd4bf;
+}
+
+.role-badge.faculty {
+  background: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+}
+
+/* Account status */
+.status-badge.active {
+  background: rgba(16, 185, 129, 0.15);
+  color: #34d399;
+}
+
+.status-badge.inactive {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+}
+
+/* Pagination */
+.users-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  color: #94a3b8;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+
+.pagination-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pagination-buttons button {
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #f8fafc;
+  padding: 9px 15px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.pagination-buttons button:hover:not(:disabled) {
+  background: #8b5cf6;
+  border-color: #8b5cf6;
+}
+
+.pagination-buttons button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.pagination-buttons span {
+  color: #c4b5fd;
+  font-weight: 600;
+  min-width: 20px;
+  text-align: center;
+}
+
+/* Loading and errors */
+.dashboard-error {
+  color: #f87171;
+  margin: 15px 0;
+}
+
+@media (max-width: 768px) {
+  .user-management-header h1 {
+    font-size: 24px;
+  }
+
+  .user-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .user-filters input,
+  .user-filters select {
+    width: 100%;
+  }
+
+  .users-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
